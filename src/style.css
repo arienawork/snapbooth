@@ -157,6 +157,7 @@ nav { display: flex; align-items: center; gap: 28px; }
 .review-photos button img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .review-photos button span { position: absolute; bottom: 3px; left: 4px; color: #fff; background: #604b62df; min-width: 17px; text-align: center; border-radius: 5px; padding: 1px 3px; font-size: .67rem; }
 .error { color: #8e2546 !important; background: #fceaf0; border: 1px solid #f1d0dd; padding: 10px; border-radius: 9px; margin-top: 12px; overflow-wrap: anywhere; }
+.camera-picker { margin-top: 13px; }
 .camera-recovery { display: flex; flex-wrap: wrap; gap: 4px 15px; }
 .error > p { color: inherit; }
 .composition-panel { padding: 16px; }
@@ -203,6 +204,7 @@ fieldset .check { margin-top: 4px; }
 .download-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .save-options { border: 1px solid var(--line); background: #fcf8fa; border-radius: 9px; padding: 8px; }
 .save-options a, .save-options button { margin-right: 10px; }
+.save-image { display: block; width: min(100%, 200px); margin: 10px auto 0; border-radius: 4px; }
 .privacy-dialog { width: min(410px, calc(100% - 40px)); border: 1px solid var(--line); border-radius: 17px; padding: 23px; color: var(--text); }
 .privacy-dialog::backdrop { background: #30202e75; }
 .privacy-close { float: right; }

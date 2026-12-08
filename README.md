@@ -29,10 +29,11 @@ npx playwright install chromium firefox
 npm test
 ```
 
-The suite checks the four-photo capture flow, uploads, permission recovery, synthetic camera capture and retakes, editor controls, native-resolution PNG and JPEG export, and layout at a 320 px viewport. The PNG test checks equality against the edited composition. Set `SNAPBOOTH_TEST_URL` to run the suite against an already running server.
+The suite checks the four-photo capture flow, uploads, permission recovery, selection by camera device, synthetic capture and retakes, editor controls, native-resolution PNG and JPEG export, and layout at a 320 px viewport. The PNG test checks equality against the edited composition. Set `SNAPBOOTH_TEST_URL` to run the suite against an already running server.
 
 ## Implementation notes and limitations
 
 - The editor and export both render the same project model to a native-resolution canvas. The Classic Strip layout is defined in `src/model.ts`; locally bundled original sticker artwork is in `src/stickers.ts`. The sample photos are generated previews.
-- Physical camera availability, camera switching and mobile save behavior depend on the browser and device. **Open image** and, where supported, **Share image** appear after generating a download.
+- After camera permission is granted, select a camera from **Camera device**. If the browser exposes only its default camera, the selector offers that device.
+- The preview prepares PNG and JPEG before enabling **Download image**. **Show image to save** opens an image in the page for long-press or right-click saving. **Share image** also appears on devices that support file sharing.
 - Projects are held in memory for the current tab. Download before refreshing or closing the tab to keep a copy.

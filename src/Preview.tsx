@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, Download, RotateCcw, Share2 } from 'lucide-react'
 import { Composition } from './Editor'
 import { canvasBlob, renderComposition } from './renderer'
@@ -12,49 +12,69 @@ function filename(extension: string) {
   return 'snapbooth-' + day + '-' + time + '.' + extension
 }
 
+const formats = ['png', 'jpeg'] as const
+type Format = typeof formats[number]
+type ImageFile = { url: string; file: File }
+type Exports = Partial<Record<Format, ImageFile>>
+
 export function Preview({ project, template, edit, reset }: { project: Project; template: Template; edit: () => void; reset: () => void }) {
-  const [format, setFormat] = useState<'png' | 'jpeg'>('png')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [download, setDownload] = useState<{ url: string; file: File } | null>(null)
-  const currentUrl = useRef('')
-  const alive = useRef(true)
+  const [format, setFormat] = useState<Format>('png')
+  const [files, setFiles] = useState<Exports | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [showImage, setShowImage] = useState(false)
+  const [shareError, setShareError] = useState('')
   const complete = project.photos.every(Boolean)
+  const image = files?.[format]
+  const busy = complete && !files
 
   useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-      if (currentUrl.current) URL.revokeObjectURL(currentUrl.current)
-    }
-  }, [])
+    if (!complete) return
+    let active = true
+    const urls: string[] = []
 
-  async function saveImage() {
-    if (!complete || busy) return
-    setError('')
-    setBusy(true)
+    async function prepareImages() {
+      try {
+        const canvas = document.createElement('canvas')
+        await renderComposition(canvas, template, project, () => active)
+        if (!active) return
+
+        const prepared: Exports = {}
+        await Promise.allSettled(formats.map(async kind => {
+          const type = 'image/' + kind
+          const blob = await canvasBlob(canvas, type, kind === 'jpeg' ? .95 : undefined)
+          if (!active || blob.type !== type) return
+          const file = new File([blob], filename(kind === 'jpeg' ? 'jpg' : kind), { type })
+          const url = URL.createObjectURL(file)
+          urls.push(url)
+          prepared[kind] = { file, url }
+        }))
+        if (active) setFiles(prepared)
+      } catch {
+        if (active) setFiles({})
+      }
+    }
+
+    void prepareImages()
+    return () => {
+      active = false
+      urls.forEach(url => URL.revokeObjectURL(url))
+    }
+  }, [attempt, complete, project, template])
+
+  function retry() {
+    setFiles(null)
+    setShareError('')
+    setAttempt(value => value + 1)
+  }
+
+  async function shareImage(file: File) {
+    setShareError('')
     try {
-      const canvas = document.createElement('canvas')
-      await renderComposition(canvas, template, project)
-      const type = 'image/' + format
-      const blob = await canvasBlob(canvas, type, format === 'jpeg' ? .95 : undefined)
-      if (blob.type !== type) throw new Error('Unsupported export format')
-      if (!alive.current) return
-      const file = new File([blob], filename(format === 'jpeg' ? 'jpg' : 'png'), { type })
-      if (currentUrl.current) URL.revokeObjectURL(currentUrl.current)
-      const url = URL.createObjectURL(file)
-      currentUrl.current = url
-      setDownload({ url, file })
-      const link = document.createElement('a')
-      link.href = url
-      link.download = file.name
-      document.body.append(link)
-      link.click()
-      link.remove()
-    } catch {
-      if (alive.current) setError('The image could not be generated. Try downloading again or choose the other format.')
-    } finally {
-      if (alive.current) setBusy(false)
+      await navigator.share({ files: [file] })
+    } catch (cause) {
+      if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
+        setShareError('Sharing failed. Choose Show image to save to save it from the preview.')
+      }
     }
   }
 
@@ -68,19 +88,31 @@ export function Preview({ project, template, edit, reset }: { project: Project; 
       <h2>Take it with you</h2>
       <p>Save your photobooth creation as a full-resolution image.</p>
       <fieldset><legend>File format</legend><div className="segments">
-        <button aria-pressed={format === 'png'} disabled={busy} onClick={() => setFormat('png')}>PNG</button>
-        <button aria-pressed={format === 'jpeg'} disabled={busy} onClick={() => setFormat('jpeg')}>JPEG</button>
+        {formats.map(kind => <button key={kind} aria-pressed={format === kind} onClick={() => {
+          setFormat(kind)
+          setShareError('')
+        }}>{kind.toUpperCase()}</button>)}
       </div></fieldset>
-      <button className="button primary full" disabled={!complete || busy} onClick={() => void saveImage()}><Download size={19} /> {busy ? 'Generating image…' : 'Download image'}</button>
+      {image
+        ? <a className="button primary full" href={image.url} download={image.file.name}><Download size={19} /> Download image</a>
+        : <button className="button primary full" disabled><Download size={19} /> {busy ? 'Preparing image…' : 'Download image'}</button>}
+      {busy && <p className="inline-note" role="status">Preparing your full-resolution image.</p>}
       {!complete && <p className="inline-note">Fill every photo slot before downloading.</p>}
-      {error && <p role="alert" className="error">{error}</p>}
-      {download && <div className="save-options">
-        <p role="status">Your image is ready. On mobile, open the image and touch and hold it to save.</p>
-        <a className="text-button" href={download.url} target="_blank" rel="noreferrer">Open image</a>
-        {navigator.canShare?.({ files: [download.file] }) && <button className="text-button" onClick={async () => {
-          try { await navigator.share({ files: [download.file] }) }
-          catch (cause) { if (!(cause instanceof DOMException && cause.name === 'AbortError')) setError('Sharing failed. Open the image to save it instead.') }
-        }}><Share2 size={16} /> Share image</button>}
+      {complete && files && !image && <div role="alert" className="error">
+        <p>The image could not be generated. Try again or choose the other format.</p>
+        <button className="text-button" onClick={retry}>Retry export</button>
+      </div>}
+      {shareError && <p role="alert" className="error">{shareError}</p>}
+      {image && <div className="save-options">
+        <button className="text-button" type="button" aria-expanded={showImage} onClick={() => setShowImage(!showImage)}>
+          {showImage ? 'Hide image' : 'Show image to save'}
+        </button>
+        <a className="text-button" href={image.url} target="_blank" rel="noopener noreferrer">Open image</a>
+        {navigator.canShare?.({ files: [image.file] }) && <button className="text-button" onClick={() => void shareImage(image.file)}><Share2 size={16} /> Share image</button>}
+        {showImage && <>
+          <p>Touch and hold the image on mobile, or right-click it on desktop, to save it.</p>
+          <img className="save-image" src={image.url} alt="Your finished SnapBooth photo strip" />
+        </>}
       </div>}
       <div className="download-actions"><button className="button secondary" onClick={edit}><ArrowLeft size={17} /> Back to edit</button>
         <button className="button secondary" onClick={reset}><RotateCcw size={16} /> Start over</button></div>

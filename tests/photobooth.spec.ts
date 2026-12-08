@@ -88,7 +88,7 @@ test('editing and exporting retains crops, grayscale, frame and sticker transfor
   await expect.poll(() => canvasPixels(page)).toEqual(edited)
   await expect(page.getByRole('button', { name: 'Select Bow layer' })).toHaveCount(0)
   const png = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download image' }).click()
+  await page.getByRole('link', { name: 'Download image' }).click()
   const download = await png
   expect(download.suggestedFilename()).toMatch(/^snapbooth-\d{4}-\d{2}-\d{2}-\d{6}\.png$/)
   const pngBytes = await readFile((await download.path())!)
@@ -96,7 +96,7 @@ test('editing and exporting retains crops, grayscale, frame and sticker transfor
   expect('data:image/png;base64,' + pngBytes.toString('base64')).toBe(edited)
   await page.getByRole('button', { name: 'JPEG', exact: true }).click()
   const jpg = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download image' }).click()
+  await page.getByRole('link', { name: 'Download image' }).click()
   expect((await jpg).suggestedFilename()).toMatch(/\.jpg$/)
   expect(crossOriginRequests).toEqual([])
 })
@@ -161,24 +161,32 @@ test('blocks incomplete strips and exports at a narrow mobile viewport', async (
   await page.getByRole('button', { name: 'Continue to edit' }).click()
   await noOverflow()
   await expect(page.getByRole('button', { name: 'Change layout' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Preview & download' }).click()
-  await noOverflow()
   await page.evaluate(() => {
     const original = HTMLCanvasElement.prototype.toBlob
-    HTMLCanvasElement.prototype.toBlob = function (callback) {
-      HTMLCanvasElement.prototype.toBlob = original
-      callback(null)
+    HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+      if (type === 'image/png') {
+        HTMLCanvasElement.prototype.toBlob = original
+        callback(null)
+        return
+      }
+      original.call(this, callback, type, quality)
     }
   })
-  await page.getByRole('button', { name: 'Download image' }).click()
-  await expect(page.getByRole('alert')).toContainText('Try downloading again')
+  await page.getByRole('button', { name: 'Preview & download' }).click()
+  await noOverflow()
+  await expect(page.getByRole('alert')).toContainText('Try again')
+  await page.getByRole('button', { name: 'Retry export' }).click()
   const ready = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download image' }).click()
+  await page.getByRole('link', { name: 'Download image' }).click()
   expect((await ready).suggestedFilename()).toMatch(/\.png$/)
   await expect(page.getByRole('link', { name: 'Open image' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show image to save' }).click()
+  const image = page.getByRole('img', { name: 'Your finished SnapBooth photo strip' })
+  await expect(image).toBeVisible()
+  await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalHeight)).toBe(1800)
   page.once('dialog', dialog => dialog.dismiss())
   await page.getByRole('button', { name: 'Start over' }).click()
-  await expect(page.getByRole('button', { name: 'Download image' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Download image' })).toBeVisible()
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Start over' }).click()
   await expect(page.getByRole('heading', { name: /Make memories/ })).toBeVisible()
@@ -249,4 +257,50 @@ test('shows device recovery when the browser has no camera', async ({ page }) =>
   await expect(page.getByRole('alert')).toContainText('couldn’t find a camera')
   await expect(page.getByRole('button', { name: 'Retry camera' })).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Switch to upload' })).toBeEnabled()
+})
+
+test('requests permission before listing cameras and switches to the chosen device', async ({ page }) => {
+  await page.addInitScript(() => {
+    const media = navigator.mediaDevices
+    const getStream = media.getUserMedia.bind(media)
+    const requested: string[] = []
+    const streams: MediaStream[] = []
+    let enumerations = 0
+    Object.defineProperty(window, 'cameraTest', {
+      value: () => ({ requested, enumerations, tracks: streams.map(stream => stream.getVideoTracks()[0].readyState) }),
+    })
+    media.getUserMedia = async settings => {
+      const constraints = typeof settings?.video === 'object' ? settings.video.deviceId : undefined
+      const requestedId = typeof constraints === 'object' && !Array.isArray(constraints) ? constraints.exact : undefined
+      const id = typeof requestedId === 'string' ? requestedId : 'front'
+      requested.push(id)
+      const stream = await getStream({ video: true, audio: false })
+      streams.push(stream)
+      const track = stream.getVideoTracks()[0]
+      const settingsForTrack = track.getSettings.bind(track)
+      track.getSettings = () => ({ ...settingsForTrack(), deviceId: id, facingMode: id === 'rear' ? 'environment' : 'user' })
+      return stream
+    }
+    media.enumerateDevices = async () => {
+      enumerations++
+      return [
+        { kind: 'videoinput', deviceId: 'front', label: 'Front camera', groupId: '' },
+        { kind: 'videoinput', deviceId: 'rear', label: 'Rear camera', groupId: '' },
+      ] as MediaDeviceInfo[]
+    }
+  })
+  const cameraTest = () => page.evaluate(() => (
+    window as unknown as { cameraTest: () => { requested: string[]; enumerations: number; tracks: string[] } }
+  ).cameraTest())
+  await start(page)
+  expect(await cameraTest()).toEqual({ requested: [], enumerations: 0, tracks: [] })
+  await page.getByRole('button', { name: 'Enable camera' }).click()
+  const chooser = page.getByRole('combobox', { name: 'Camera device' })
+  await expect(chooser).toHaveValue('front')
+  await chooser.selectOption({ label: 'Rear camera' })
+  await expect(page.getByText('Live camera')).toBeVisible()
+  const switched = await cameraTest()
+  expect(switched.requested).toEqual(['front', 'rear'])
+  expect(switched.tracks).toEqual(['ended', 'live'])
+  await expect(page.getByRole('button', { name: 'Mirror camera' })).toHaveAttribute('aria-pressed', 'false')
 })

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { ArrowRight, Camera, CameraOff, FlipHorizontal2, Image, ImagePlus, RefreshCcw, Timer, Upload, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowRight, Camera, CameraOff, FlipHorizontal2, Image, ImagePlus, Timer, Upload, Volume2, VolumeX, X } from 'lucide-react'
 import { createPhoto, type Filter, type Photo, type Project, type Template } from './model'
 import { captureFrame, importImage, releaseImage } from './renderer'
 
@@ -26,7 +26,6 @@ function shutter(audio: AudioContext | null) {
   oscillator.stop(audio.currentTime + .1)
 }
 
-type Facing = 'user' | 'environment'
 const hostedCameraUrl = import.meta.env.VITE_DEVICE_BROWSER_URL as string | undefined
 
 function cameraError(error: unknown) {
@@ -57,14 +56,14 @@ export function Capture({ template, project, filter, setFilter, initialSlot, ini
   setPhoto: (index: number, photo: Photo) => void; edit: () => void
 }) {
   const [mode, setMode] = useState(initialMode === 'upload' ? 'upload' : null)
-  const [facing, setFacing] = useState<Facing>('user')
+  const [cameraId, setCameraId] = useState('')
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([])
   const [mirrored, setMirrored] = useState(true)
   const [seconds, setSeconds] = useState(3)
   const [sound, setSound] = useState(false)
   const [ready, setReady] = useState(false)
   const [opening, setOpening] = useState(false)
   const [playBlocked, setPlayBlocked] = useState(false)
-  const [canSwitch, setCanSwitch] = useState(false)
   const [error, setError] = useState('')
   const [running, setRunning] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -96,10 +95,27 @@ export function Capture({ template, project, filter, setFilter, initialSlot, ini
     if (video.current) video.current.srcObject = null
   }
 
+  async function listCameras(request: number) {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices()
+      if (alive.current && request === cameraRequest.current) {
+        setCameras(devices.filter(device => device.kind === 'videoinput' && device.deviceId))
+      }
+    } catch {
+      // Some browsers only expose a default camera.
+    }
+  }
+
   useEffect(() => {
     alive.current = true
+    const mediaDevices = navigator.mediaDevices
+    const devicesChanged = () => {
+      if (stream.current?.active) void listCameras(cameraRequest.current)
+    }
+    mediaDevices?.addEventListener('devicechange', devicesChanged)
     return () => {
       alive.current = false
+      mediaDevices?.removeEventListener('devicechange', devicesChanged)
       sequence.current++
       closeCamera()
       void audio.current?.close().catch(() => {})
@@ -112,7 +128,6 @@ export function Capture({ template, project, filter, setFilter, initialSlot, ini
     setReady(false)
     setOpening(false)
     setPlayBlocked(false)
-    setCanSwitch(false)
     setError(message)
   }
 
@@ -150,13 +165,13 @@ export function Capture({ template, project, filter, setFilter, initialSlot, ini
     }
   }
 
-  async function openCamera(nextFacing: Facing = 'user') {
+  async function openCamera(deviceId = '') {
     cancel()
     closeCamera()
     setMode('camera')
+    setCameraId(deviceId)
     setReady(false)
     setPlayBlocked(false)
-    setCanSwitch(false)
     const restriction = cameraRestriction()
     if (restriction) {
       setOpening(false)
@@ -168,21 +183,12 @@ export function Capture({ template, project, filter, setFilter, initialSlot, ini
     const request = cameraRequest.current
     const current = () => alive.current && request === cameraRequest.current
     try {
-      let media: MediaStream
-      try {
-        // Start the permission request from the user's click or tap.
-        media = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: {
-            facingMode: nextFacing === 'environment' ? { exact: 'environment' } : { ideal: 'user' },
-            width: { ideal: 1920 }, height: { ideal: 1440 },
-          },
-        })
-      } catch (cause) {
-        if (!current()) return
-        if (!(cause instanceof Error) || cause.name !== 'OverconstrainedError' || nextFacing !== 'user') throw cause
-        media = await navigator.mediaDevices.getUserMedia({ audio: false, video: true })
-      }
+      // The first call asks for permission and unlocks the browser’s camera list.
+      const media = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1440 } }
+          : { facingMode: { ideal: 'user' }, width: { ideal: 1920 }, height: { ideal: 1440 } },
+      })
       const element = video.current
       if (!current() || !element) {
         media.getTracks().forEach(track => track.stop())
@@ -195,20 +201,19 @@ export function Capture({ template, project, filter, setFilter, initialSlot, ini
         return
       }
       stream.current = media
-      const actualFacing = track.getSettings().facingMode ?? nextFacing
-      setFacing(actualFacing === 'environment' ? 'environment' : 'user')
-      setMirrored(actualFacing !== 'environment')
+      const settings = track.getSettings()
+      setCameraId(settings.deviceId ?? deviceId)
+      setMirrored(settings.facingMode !== 'environment')
       track.onended = () => {
         if (current()) failCamera('The camera disconnected. Reconnect it and retry.')
       }
       element.muted = true
       element.srcObject = media
       void playCamera()
-      void navigator.mediaDevices.enumerateDevices?.().then(devices => {
-        if (current()) setCanSwitch(devices.filter(device => device.kind === 'videoinput').length > 1)
-      }).catch(() => {})
+      void listCameras(request)
     } catch (cause) {
-      if (current()) failCamera(cameraError(cause))
+      if (current()) failCamera(deviceId && cause instanceof Error && ['NotFoundError', 'OverconstrainedError'].includes(cause.name)
+        ? 'That camera is unavailable. Choose another camera or retry the default.' : cameraError(cause))
     }
   }
 
@@ -219,7 +224,6 @@ export function Capture({ template, project, filter, setFilter, initialSlot, ini
     setReady(false)
     setOpening(false)
     setPlayBlocked(false)
-    setCanSwitch(false)
     setError('')
   }
 
@@ -341,12 +345,17 @@ export function Capture({ template, project, filter, setFilter, initialSlot, ini
           {flash && <div className="shutter" />}
         </div>
       {mode === 'camera' ? <>
+        {(ready || cameras.length > 0) && <label className="field camera-picker">Camera device
+          <select value={cameras.some(camera => camera.deviceId === cameraId) ? cameraId : ''} disabled={opening || running}
+            onChange={event => void openCamera(event.target.value)}>
+            <option value="">Default camera</option>
+            {cameras.map((camera, index) => <option key={camera.deviceId} value={camera.deviceId}>{camera.label || 'Camera ' + (index + 1)}</option>)}
+          </select>
+        </label>}
         <div className="camera-toolbar">
           <label className="timer-field"><Timer size={17} /><select aria-label="Countdown length" value={seconds} disabled={running} onChange={event => setSeconds(Number(event.target.value))}>
             {[3, 5, 10].map(value => <option key={value} value={value}>{value} sec</option>)}
           </select></label>
-          <button title="Switch camera" className="icon-button" aria-label="Switch camera" disabled={!canSwitch || !ready || running}
-            onClick={() => void openCamera(facing === 'user' ? 'environment' : 'user')}><RefreshCcw size={17} /></button>
           <button title="Mirror camera" className="icon-button" aria-label="Mirror camera" aria-pressed={mirrored} disabled={running} onClick={() => setMirrored(!mirrored)}><FlipHorizontal2 size={18} /></button>
           <button title="Shutter sound" className="icon-button" aria-label="Shutter sound" aria-pressed={sound} disabled={running} onClick={() => setSound(!sound)}>{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
           {running
@@ -368,7 +377,7 @@ export function Capture({ template, project, filter, setFilter, initialSlot, ini
       </div> : <div className="drop-zone capture-welcome">
         <span className="stage-icon"><Camera size={26} /></span>
         <h2>{initialMode === 'camera' && target !== null ? 'Retake photo ' + (target + 1) : 'Ready for your close-up?'}</h2>
-        <p>Enable your camera to take photos here, or upload photos from your device.</p>
+        <p>Allow camera access to choose a camera and take a photo, or upload photos from your device.</p>
         <button className="button primary" onClick={() => void openCamera()}><Camera size={17} /> Enable camera</button>
         <small>SnapBooth uses your camera only while this screen is open.</small>
         {directCameraUrl && <a className="text-button" href={directCameraUrl} target="_blank" rel="noopener noreferrer">Use the camera on your device</a>}
