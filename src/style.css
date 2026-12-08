@@ -202,9 +202,6 @@ fieldset .check { margin-top: 4px; }
 .layer-controls h3 { font-size: .92rem; font-weight: 850; }
 .download-panel { display: grid; gap: 14px; }
 .download-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.save-options { border: 1px solid var(--line); background: #fcf8fa; border-radius: 9px; padding: 8px; }
-.save-options a, .save-options button { margin-right: 10px; }
-.save-image { display: block; width: min(100%, 200px); margin: 10px auto 0; border-radius: 4px; }
 .privacy-dialog { width: min(410px, calc(100% - 40px)); border: 1px solid var(--line); border-radius: 17px; padding: 23px; color: var(--text); }
 .privacy-dialog::backdrop { background: #30202e75; }
 .privacy-close { float: right; }

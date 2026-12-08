@@ -35,5 +35,5 @@ The suite checks the four-photo capture flow, uploads, permission recovery, sele
 
 - The editor and export both render the same project model to a native-resolution canvas. The Classic Strip layout is defined in `src/model.ts`; locally bundled original sticker artwork is in `src/stickers.ts`. The sample photos are generated previews.
 - After camera permission is granted, select a camera from **Camera device**. If the browser exposes only its default camera, the selector offers that device.
-- The preview prepares PNG and JPEG before enabling **Download image**. **Show image to save** opens an image in the page for long-press or right-click saving. **Share image** also appears on devices that support file sharing.
+- The preview prepares PNG and JPEG before enabling **Download image**. Clicking it starts the browser download for the selected format.
 - Projects are held in memory for the current tab. Download before refreshing or closing the tab to keep a copy.
