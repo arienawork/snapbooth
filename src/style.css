@@ -305,9 +305,9 @@ fieldset .check { margin-top: 4px; }
 
 .sample-window { width: 32%; }
 .sample-board { display: flex; justify-content: center; align-items: center; gap: 10px; }
-.sample-board img { max-width: calc(50% - 5px); height: auto; max-height: 410px; }
+.sample-board img { width: auto; max-width: 100%; height: clamp(310px, 28vw, 410px); object-fit: contain; }
 .sample-dialog-images { display: flex; gap: 14px; padding: 14px; align-items: flex-start; }
-.sample-dialog-images img { display: block; width: auto; height: min(78vh, 130vw); max-width: calc(50% - 7px); object-fit: contain; }
+.sample-dialog-images img { display: block; width: auto; height: min(78vh, 130vw); max-width: 100%; object-fit: contain; }
 @media (max-width: 640px) {
   .desktop-scene { display: block; }
   .studio-copy h1, .studio-copy p { max-width: none; }
@@ -316,5 +316,5 @@ fieldset .check { margin-top: 4px; }
   .sample-window figcaption > svg { width: 14px; }
   .sample-window button { width: 36px; height: 32px; }
   .sample-board { padding: 16px; gap: 16px; }
-  .sample-board img { max-width: calc(50% - 8px); height: auto; max-height: 480px; }
+  .sample-board img { max-width: 100%; height: 420px; object-fit: contain; }
 }
