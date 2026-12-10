@@ -1,7 +1,10 @@
 import { useRef } from 'react'
 import { Camera, Download, FileImage, Images, LayoutGrid, LockKeyhole, Maximize2, Sparkles, X } from 'lucide-react'
 
-const sample = '/media/sample-strip.webp'
+const samples = [
+  { src: '/media/sample-graduation.png', alt: 'Graduation photo strip with a blue star frame and A little memory caption', width: 600, height: 1800 },
+  { src: '/media/sample-media-team.png', alt: 'Media Team photo strip with a green star frame', width: 426, height: 1280 },
+]
 const steps = [
   { icon: LayoutGrid, title: 'Open the booth', text: 'Start with a classic four-photo strip.' },
   { icon: Camera, title: 'Strike a pose', text: 'Take four snaps or upload your favourites.' },
@@ -37,13 +40,13 @@ export function Home({ start, upload }: { start: () => void; upload: () => void 
           <div className="window-status"><span><LockKeyhole size={13} /> Photos stay on your device</span><span>600 × 1800 px</span></div>
         </div>
         <figure className="sample-window">
-          <figcaption><FileImage size={14} />Sample strip<button onClick={() => preview.current?.showModal()} aria-label="Enlarge sample strip"><Maximize2 size={14} /></button></figcaption>
-          <div className="sample-board"><img src={sample} alt="Four-photo strip with a blue star frame, stickers, and the caption A little memory" width="600" height="1800" fetchPriority="high" /></div>
+          <figcaption><FileImage size={14} />Sample strips<button onClick={() => preview.current?.showModal()} aria-label="Enlarge sample strips"><Maximize2 size={14} /></button></figcaption>
+          <div className="sample-board">{samples.map(sample => <img key={sample.src} {...sample} fetchPriority="high" />)}</div>
         </figure>
       </div>
-      <dialog className="sample-dialog" ref={preview} aria-label="Full sample strip">
-        <div className="titlebar"><span>Sample strip</span><form method="dialog"><button aria-label="Close sample strip"><X size={17} /></button></form></div>
-        <img src={sample} alt="Full four-photo sample strip" width="600" height="1800" />
+      <dialog className="sample-dialog" ref={preview} aria-label="Full sample strips">
+        <div className="titlebar"><span>Sample strips</span><form method="dialog"><button aria-label="Close sample strips"><X size={17} /></button></form></div>
+        <div className="sample-dialog-images">{samples.map(sample => <img key={sample.src} {...sample} />)}</div>
       </dialog>
     </section>
     <section className="how-wrap" id="how-it-works">
