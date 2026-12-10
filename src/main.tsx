@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, ArrowRight, Check, Heart, ShieldCheck, X } from 'lucide-react'
-import '@fontsource-variable/dm-sans'
-import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
 import { Brand, Home } from './Design'
 import { Capture } from './Capture'
@@ -83,8 +81,8 @@ function App() {
     })
   }
 
-  function start() {
-    setCapture({ slot: null, mode: null, fromEditor: false })
+  function start(mode: 'upload' | null = null) {
+    setCapture({ slot: null, mode, fromEditor: false })
     setScreen('capture')
   }
 
@@ -119,7 +117,7 @@ function App() {
   }
 
   let body: ReactNode
-  if (screen === 'home') body = <Home start={start} />
+  if (screen === 'home') body = <Home start={() => start()} upload={() => start('upload')} />
   if (screen === 'capture') body = <Capture template={template} project={project} filter={filter} setFilter={setFilter} initialSlot={capture.slot}
     initialMode={capture.mode} setPhoto={setPhoto} edit={edit} />
   if (screen === 'edit') body = <Editor template={template} project={project} commit={commit} undo={undo} redo={redo} canUndo={!!timeline.past.length}
@@ -141,11 +139,11 @@ function App() {
             if (screen === 'home') document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'instant' })
             else requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'instant' })))
           }}>How it works</a>
-          {screen === 'home' && <button className="button header-cta" onClick={start}>Open booth <ArrowRight size={16} /></button>}
+          {screen === 'home' && <button className="button header-cta" onClick={() => start()}>Open booth <ArrowRight size={16} /></button>}
         </nav>
       </div>
     </header>
-    <main ref={main} tabIndex={-1}>
+    <main className={screen === 'home' ? 'landing' : 'workspace'} ref={main} tabIndex={-1}>
       {screen === 'home' ? body : <div className="content wizard">
         <div className="wizard-top">
           <button className="text-button go-back" onClick={back}><ArrowLeft size={17} /> Back</button>

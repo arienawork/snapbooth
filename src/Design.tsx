@@ -1,50 +1,57 @@
-import { ArrowDown, ArrowRight, Camera, Download, Heart, LayoutGrid, ShieldCheck, Sparkles } from 'lucide-react'
+import { useRef } from 'react'
+import { Camera, Download, FileImage, Images, LayoutGrid, LockKeyhole, Maximize2, Sparkles, X } from 'lucide-react'
 
-const samples = Array.from({ length: 4 }, (_, index) => '/media/snap-' + (index + 1) + '.webp')
+const sample = '/media/sample-strip.webp'
 const steps = [
-  { icon: LayoutGrid, title: 'Open the booth', text: 'Start with a classic four-photo strip.', color: 'pink' },
-  { icon: Camera, title: 'Strike a pose', text: 'Take a few snaps or upload your favourites.', color: 'lavender' },
-  { icon: Sparkles, title: 'Make it yours', text: 'Play with filters, frames and stickers.', color: 'peach' },
-  { icon: Download, title: 'Save your snaps', text: 'Download your creation in high quality.', color: 'mint' },
+  { icon: LayoutGrid, title: 'Open the booth', text: 'Start with a classic four-photo strip.' },
+  { icon: Camera, title: 'Strike a pose', text: 'Take four snaps or upload your favourites.' },
+  { icon: Sparkles, title: 'Make it yours', text: 'Choose a filter, decorate the frame, and add stickers.' },
+  { icon: Download, title: 'Save your snaps', text: 'Download your finished strip as a PNG or JPEG.' },
 ]
 
 export function Brand() {
-  return <><span className="brand-mark"><Camera size={19} strokeWidth={2.1} /></span><span>Snap<span className="brand-pink">Booth</span></span></>
+  return <><span className="brand-mark"><Camera size={17} /></span><span>SnapBooth</span></>
 }
 
-export function Home({ start }: { start: () => void }) {
+function TrafficLights() {
+  return <span className="traffic-lights" aria-hidden="true"><i /><i /><i /></span>
+}
+
+export function Home({ start, upload }: { start: () => void; upload: () => void }) {
+  const preview = useRef<HTMLDialogElement>(null)
   return <>
-    <section className="hero content">
-      <div className="hero-copy">
-        <span className="eyebrow"><Sparkles size={14} /> YOUR ONLINE PHOTOBOOTH</span>
-        <h1>Make memories,<br /><span>one snap</span> at a time<span className="punctuation">.</span></h1>
-        <p>Take four photos, add your personal touch, and save your classic photo strip.</p>
-        <button className="button primary hero-cta" onClick={start}><Camera size={19} /> Start Photobooth <ArrowRight size={19} /></button>
-        <div className="hero-privacy"><ShieldCheck size={15} /> Your photos stay on your device.</div>
-      </div>
-      <div className="hero-art" role="img" aria-label="Two classic four-photo strips, one pink and one black and white">
-        <div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" />
-        <span className="art-spark star-one">✧</span><span className="art-spark star-two">✦</span><span className="art-spark star-three">✧</span>
-        <Heart className="art-heart" size={42} strokeWidth={1.35} />
-        <div className="art-tape tape-top" />
-        <div className="hero-strip hero-strip-back">
-          {[...samples].reverse().map(src => <img key={src} src={src} alt="" />)}
-          <span>the good stuff ♡</span>
+    <section className="desktop" aria-labelledby="booth-title">
+      <div className="desktop-scene">
+        <a className="desktop-folder guide-folder" href="#how-it-works"><i aria-hidden="true" />Booth guide</a>
+        <button className="desktop-folder photos-folder" onClick={upload}><i aria-hidden="true" />Upload photos</button>
+        <div className="studio-window">
+          <div className="titlebar"><TrafficLights /><span><Camera size={14} /> SnapBooth Studio</span></div>
+          <div className="studio-copy">
+            <h1 id="booth-title">Make memories,<br /><em>one snap</em><br />at a time.</h1>
+            <p>Four photos, your favourite stickers, and a little memory to keep.</p>
+            <div className="studio-actions">
+              <button className="button primary" onClick={start}><Camera size={17} />Start Photobooth</button>
+              <button className="button secondary" onClick={upload}><Images size={17} />Upload photos</button>
+            </div>
+          </div>
+          <div className="window-status"><span><LockKeyhole size={13} /> Photos stay on your device</span><span>600 × 1800 px</span></div>
         </div>
-        <div className="hero-strip">
-          {samples.map(src => <img key={src} src={src} alt="" />)}
-          <span>little moments <Heart size={10} fill="currentColor" /></span>
-        </div>
-        <div className="art-tape tape-front" />
-        <span className="art-spark star-four">✦</span>
+        <figure className="sample-window">
+          <figcaption><FileImage size={14} />Sample strip<button onClick={() => preview.current?.showModal()} aria-label="Enlarge sample strip"><Maximize2 size={14} /></button></figcaption>
+          <div className="sample-board"><img src={sample} alt="Four-photo strip with a blue star frame, stickers, and the caption A little memory" width="600" height="1800" fetchPriority="high" /></div>
+        </figure>
       </div>
+      <dialog className="sample-dialog" ref={preview} aria-label="Full sample strip">
+        <div className="titlebar"><span>Sample strip</span><form method="dialog"><button aria-label="Close sample strip"><X size={17} /></button></form></div>
+        <img src={sample} alt="Full four-photo sample strip" width="600" height="1800" />
+      </dialog>
     </section>
     <section className="how-wrap" id="how-it-works">
       <div className="content how">
-        <div className="how-heading"><h2>How it works</h2><ArrowDown size={21} aria-hidden="true" /></div>
+        <div className="how-heading"><h2>How it works</h2></div>
         <div className="step-grid">
-          {steps.map(({ icon: Icon, title, text, color }) => <article key={title} className="step-card">
-            <span className={'step-icon ' + color}><Icon size={20} strokeWidth={1.9} /></span>
+          {steps.map(({ icon: Icon, title, text }) => <article key={title} className="step-card">
+            <span className="step-icon"><Icon size={20} strokeWidth={1.7} /></span>
             <h3>{title}</h3><p>{text}</p>
           </article>)}
         </div>
@@ -52,4 +59,3 @@ export function Home({ start }: { start: () => void }) {
     </section>
   </>
 }
-
